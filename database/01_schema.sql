@@ -121,3 +121,207 @@ CREATE TABLE calificaciones_actividades (
     CONSTRAINT uq_actividad_alumno UNIQUE (id_actividad, id_alumno),
     CONSTRAINT chk_nota_rango CHECK (calificacion >= 0 AND calificacion <= 100)
 );
+
+
+-- ============================================================================
+-- BLOQUE DE MODIFICACIONES (ALTER) Y TABLAS COMPLEMENTARIAS
+-- Ejecuta SOLO desde esta línea hacia abajo en DBeaver si ya creaste
+-- las 11 tablas anteriores. Es seguro volver a ejecutarlo (idempotente).
+-- ============================================================================
+
+-- A. Mejoras a tablas existentes
+
+-- 1) escuelas: registrar qué profesor la dio de alta (útil para Supabase multi-usuario)
+ALTER TABLE escuelas
+    ADD COLUMN IF NOT EXISTS id_profe_creador INT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_escuela_profe_creador'
+    ) THEN
+        ALTER TABLE escuelas
+            ADD CONSTRAINT fk_escuela_profe_creador
+            FOREIGN KEY (id_profe_creador) REFERENCES profes(id_profe) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+-- 2) profes: ampliar password para hashes seguros (scrypt/argon2), usuario único y campos de cuenta
+ALTER TABLE profes
+    ALTER COLUMN password TYPE TEXT;
+
+ALTER TABLE profes
+    ADD COLUMN IF NOT EXISTS correo VARCHAR(150) NULL,
+    ADD COLUMN IF NOT EXISTS rol VARCHAR(20) NOT NULL DEFAULT 'Docente',
+    ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_profes_usuario
+    ON profes (LOWER(usuario));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_profes_correo
+    ON profes (LOWER(correo))
+    WHERE correo IS NOT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_profe_rol'
+    ) THEN
+        ALTER TABLE profes
+            ADD CONSTRAINT chk_profe_rol CHECK (rol IN ('Docente', 'Admin'));
+    END IF;
+END $$;
+
+-- 3) grupos: agregar turno (Matutino / Vespertino / Completo / Nocturno)
+ALTER TABLE grupos
+    ADD COLUMN IF NOT EXISTS turno VARCHAR(20) NOT NULL DEFAULT 'Matutino';
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_grupo_turno'
+    ) THEN
+        ALTER TABLE grupos
+            ADD CONSTRAINT chk_grupo_turno
+            CHECK (turno IN ('Matutino', 'Vespertino', 'Completo', 'Nocturno'));
+    END IF;
+END $$;
+
+ALTER TABLE grupos DROP CONSTRAINT IF EXISTS uq_grupo_ciclo;
+ALTER TABLE grupos
+    ADD CONSTRAINT uq_grupo_ciclo UNIQUE (id_escuela, id_ciclo, grado, seccion, turno);
+
+-- 4) alumnos: permitir capturar contacto_uno después del alta rápida
+ALTER TABLE alumnos
+    ALTER COLUMN contacto_uno DROP NOT NULL,
+    ALTER COLUMN nombre_contacto_uno DROP NOT NULL;
+
+-- 5) inscripciones: número de lista por grupo
+ALTER TABLE inscripciones
+    ADD COLUMN IF NOT EXISTS numero_lista SMALLINT NULL;
+
+-- 6) periodos (trimestres): orden, fechas de inicio/fin y bandera de periodo activo
+ALTER TABLE periodos
+    ADD COLUMN IF NOT EXISTS orden SMALLINT NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS fecha_inicio DATE NULL,
+    ADD COLUMN IF NOT EXISTS fecha_fin DATE NULL,
+    ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT FALSE;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_periodo_fechas'
+    ) THEN
+        ALTER TABLE periodos
+            ADD CONSTRAINT chk_periodo_fechas
+            CHECK (fecha_inicio IS NULL OR fecha_fin IS NULL OR fecha_fin >= fecha_inicio);
+    END IF;
+END $$;
+
+-- 7) actividades: descripción, fecha programada para calendario y escala máxima
+ALTER TABLE actividades
+    ADD COLUMN IF NOT EXISTS descripcion TEXT NULL,
+    ADD COLUMN IF NOT EXISTS fecha_programada DATE NULL,
+    ADD COLUMN IF NOT EXISTS calificacion_maxima NUMERIC(5, 2) NOT NULL DEFAULT 10.00;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_act_calif_max'
+    ) THEN
+        ALTER TABLE actividades
+            ADD CONSTRAINT chk_act_calif_max CHECK (calificacion_maxima > 0);
+    END IF;
+END $$;
+
+-- 8) calificaciones_actividades: estatus (para diferenciar pendiente/justificada de un 0)
+ALTER TABLE calificaciones_actividades
+    ALTER COLUMN calificacion DROP NOT NULL;
+
+ALTER TABLE calificaciones_actividades
+    ADD COLUMN IF NOT EXISTS estatus VARCHAR(15) NOT NULL DEFAULT 'Calificada';
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_nota_estatus'
+    ) THEN
+        ALTER TABLE calificaciones_actividades
+            ADD CONSTRAINT chk_nota_estatus
+            CHECK (estatus IN ('Calificada', 'Pendiente', 'NoEntrego', 'Justificada'));
+    END IF;
+END $$;
+
+-- ============================================================================
+-- B. Tablas complementarias (Personalización visual y Calendario modificable)
+-- ============================================================================
+
+-- 12. Preferencias visuales del profesor (colores, iconos, tema y diseño de vistas)
+CREATE TABLE IF NOT EXISTS profe_preferencias (
+    id_profe                INT PRIMARY KEY,
+    tema                    VARCHAR(20) NOT NULL DEFAULT 'light',
+    color_acento            VARCHAR(20) NOT NULL DEFAULT '#4F46E5',
+    tinte_fondo             VARCHAR(20) NOT NULL DEFAULT 'slate',
+    modo_color_iconos       VARCHAR(20) NOT NULL DEFAULT 'custom',
+    vista_menu              VARCHAR(20) NOT NULL DEFAULT 'grid',
+    borde_tarjetas          VARCHAR(20) NOT NULL DEFAULT 'rounded',
+    personalizacion_modulos JSONB NOT NULL DEFAULT '{}'::jsonb,
+    fecha_actualizacion     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_pref_profe FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE,
+    CONSTRAINT chk_pref_tema CHECK (tema IN ('light', 'dark', 'system')),
+    CONSTRAINT chk_pref_iconos CHECK (modo_color_iconos IN ('accent', 'custom', 'monochrome')),
+    CONSTRAINT chk_pref_vista CHECK (vista_menu IN ('grid', 'list', 'compact')),
+    CONSTRAINT chk_pref_borde CHECK (borde_tarjetas IN ('sharp', 'rounded', 'pill'))
+);
+
+-- 13. Reglas base del calendario escolar por profesor
+CREATE TABLE IF NOT EXISTS calendario_configuracion (
+    id_profe                     INT PRIMARY KEY,
+    actividades_por_dia_default  SMALLINT NOT NULL DEFAULT 3,
+    dias_laborables              SMALLINT[] NOT NULL DEFAULT ARRAY[1, 2, 3, 4, 5]::SMALLINT[],
+    inicio_semana                SMALLINT NOT NULL DEFAULT 1,
+    fecha_actualizacion          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_cal_cfg_profe FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE,
+    CONSTRAINT chk_cal_act_default CHECK (actividades_por_dia_default >= 0),
+    CONSTRAINT chk_cal_inicio_semana CHECK (inicio_semana IN (0, 1))
+);
+
+-- 14. Días modificados en el calendario (asuetos, días libres, CTE o más/menos actividades por día)
+CREATE TABLE IF NOT EXISTS calendario_dias (
+    id_dia              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_profe            INT NOT NULL,
+    id_ciclo            INT NULL,
+    id_escuela          INT NULL,
+    fecha               DATE NOT NULL,
+    tipo_dia            VARCHAR(20) NOT NULL DEFAULT 'Normal',
+    titulo              VARCHAR(150) NULL,
+    notas               TEXT NULL,
+    limite_actividades  SMALLINT NULL,
+    color               VARCHAR(20) NULL,
+    CONSTRAINT fk_cal_dia_profe FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE,
+    CONSTRAINT fk_cal_dia_ciclo FOREIGN KEY (id_ciclo) REFERENCES ciclos_escolares(id_ciclo) ON DELETE SET NULL,
+    CONSTRAINT fk_cal_dia_escuela FOREIGN KEY (id_escuela) REFERENCES escuelas(id_escuela) ON DELETE CASCADE,
+    CONSTRAINT chk_cal_tipo_dia CHECK (tipo_dia IN ('Normal', 'Asueto', 'DiaLibre', 'CTE', 'Examen', 'Especial')),
+    CONSTRAINT chk_cal_limite CHECK (limite_actividades IS NULL OR limite_actividades >= 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_calendario_dia_escuela
+    ON calendario_dias (id_profe, id_escuela, fecha)
+    WHERE id_escuela IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_calendario_dia_global
+    ON calendario_dias (id_profe, fecha)
+    WHERE id_escuela IS NULL;
+
+-- ============================================================================
+-- C. Índices de rendimiento en llaves foráneas frecuentes
+-- ============================================================================
+CREATE INDEX IF NOT EXISTS idx_grupos_profe_titular ON grupos (id_profe_titular);
+CREATE INDEX IF NOT EXISTS idx_grupos_escuela_ciclo ON grupos (id_escuela, id_ciclo);
+CREATE INDEX IF NOT EXISTS idx_inscripciones_grupo ON inscripciones (id_grupo);
+CREATE INDEX IF NOT EXISTS idx_grupo_materias_profe ON grupo_materias (id_profe);
+CREATE INDEX IF NOT EXISTS idx_actividades_asig_periodo ON actividades (id_asignacion, id_periodo);
+CREATE INDEX IF NOT EXISTS idx_actividades_fecha_prog ON actividades (fecha_programada);
+CREATE INDEX IF NOT EXISTS idx_calif_alumno ON calificaciones_actividades (id_alumno);
+CREATE INDEX IF NOT EXISTS idx_calendario_dias_profe_fecha ON calendario_dias (id_profe, fecha);

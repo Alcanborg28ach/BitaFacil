@@ -141,14 +141,17 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealth> {
         : `Conectado a ${databaseName}, pero falta ejecutar database/01_schema.sql en DBeaver.`,
     };
   } catch (error) {
-    const errMsg =
+    const rawMsg =
       error instanceof Error ? error.message : "Error desconocido de conexión";
+    const friendlyMsg = rawMsg.includes("client password must be a string")
+      ? "Falta colocar tu contraseña en DB_PASSWORD dentro de .env.local (y reiniciar npm run dev)."
+      : `No se pudo conectar a PostgreSQL: ${rawMsg}`;
     return {
       connected: false,
       configured: true,
       databaseName: null,
       schemaReady: false,
-      message: `No se pudo conectar a PostgreSQL: ${errMsg}`,
+      message: friendlyMsg,
     };
   }
 }

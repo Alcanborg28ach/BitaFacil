@@ -16,25 +16,36 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as {
-      fullName?: string;
-      email?: string;
+      nombre?: string;
+      apellido?: string;
+      usuario?: string;
+      correo?: string;
       password?: string;
     };
 
-    const fullName = body.fullName?.trim() ?? "";
-    const email = body.email?.trim().toLowerCase() ?? "";
+    const nombre = body.nombre?.trim() ?? "";
+    const apellido = body.apellido?.trim() ?? "";
+    const usuario = body.usuario?.trim().toLowerCase() ?? "";
+    const correo = body.correo?.trim().toLowerCase() || null;
     const password = body.password ?? "";
 
-    if (fullName.length < 2) {
+    if (nombre.length < 2 || apellido.length < 2) {
       return NextResponse.json(
-        { error: "Ingresa tu nombre completo (mínimo 2 caracteres)." },
+        { error: "Ingresa tu nombre y apellido (mínimo 2 caracteres cada uno)." },
         { status: 400 }
       );
     }
 
-    if (!email.includes("@") || !email.includes(".")) {
+    if (usuario.length < 3) {
       return NextResponse.json(
-        { error: "Ingresa un correo electrónico válido." },
+        { error: "El nombre de usuario debe tener al menos 3 caracteres." },
+        { status: 400 }
+      );
+    }
+
+    if (correo && (!correo.includes("@") || !correo.includes("."))) {
+      return NextResponse.json(
+        { error: "El correo electrónico no tiene un formato válido." },
         { status: 400 }
       );
     }
@@ -53,60 +64,66 @@ export async function POST(request: Request) {
     try {
       await client.query("BEGIN");
 
-      const existing = await client.query<{ id: string }>(
-        "SELECT id FROM public.users WHERE email = $1 LIMIT 1",
-        [email]
+      const existingUser = await client.query<{ id_profe: number }>(
+        `SELECT id_profe FROM profes
+         WHERE LOWER(usuario) = $1 OR ($2::text IS NOT NULL AND LOWER(correo) = $2)
+         LIMIT 1`,
+        [usuario, correo]
       );
 
-      if (existing.rows.length > 0) {
+      if (existingUser.rows.length > 0) {
         await client.query("ROLLBACK");
         return NextResponse.json(
-          { error: "Ya existe una cuenta registrada con ese correo." },
+          { error: "Ya existe un profesor registrado con ese usuario o correo." },
           { status: 409 }
         );
       }
 
       const inserted = await client.query<{
-        id: string;
-        email: string;
-        full_name: string;
-        role: "teacher" | "admin";
+        id_profe: number;
+        nombre: string;
+        apellido: string;
+        usuario: string;
+        correo: string | null;
+        rol: string;
       }>(
-        `INSERT INTO public.users (email, password_hash, full_name, role)
-         VALUES ($1, $2, $3, 'teacher')
-         RETURNING id, email, full_name, role`,
-        [email, passwordHash, fullName]
+        `INSERT INTO profes (nombre, apellido, usuario, correo, password, rol, activo)
+         VALUES ($1, $2, $3, $4, $5, 'Docente', TRUE)
+         RETURNING id_profe, nombre, apellido, usuario, correo, rol`,
+        [nombre, apellido, usuario, correo, passwordHash]
       );
 
-      const user = inserted.rows[0];
+      const profe = inserted.rows[0];
 
       // Inicializa preferencias visuales y configuración base del calendario
       await client.query(
-        `INSERT INTO public.user_preferences (user_id) VALUES ($1) ON CONFLICT DO NOTHING`,
-        [user.id]
+        `INSERT INTO profe_preferencias (id_profe) VALUES ($1) ON CONFLICT DO NOTHING`,
+        [profe.id_profe]
       );
       await client.query(
-        `INSERT INTO public.calendar_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`,
-        [user.id]
+        `INSERT INTO calendario_configuracion (id_profe) VALUES ($1) ON CONFLICT DO NOTHING`,
+        [profe.id_profe]
       );
 
       await client.query("COMMIT");
 
+      const fullName = `${profe.nombre} ${profe.apellido}`.trim();
+
       await setSessionCookie({
-        id: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        role: user.role,
+        id: String(profe.id_profe),
+        email: profe.correo ?? profe.usuario,
+        fullName,
+        role: profe.rol === "Admin" ? "admin" : "teacher",
         mode: "postgres",
       });
 
       return NextResponse.json(
         {
           user: {
-            id: user.id,
-            email: user.email,
-            fullName: user.full_name,
-            role: user.role,
+            id: String(profe.id_profe),
+            email: profe.correo ?? profe.usuario,
+            fullName,
+            role: profe.rol === "Admin" ? "admin" : "teacher",
             mode: "postgres",
           },
         },
@@ -123,7 +140,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "No se pudo crear la cuenta. Verifica la conexión a PostgreSQL y que el esquema 01_schema.sql esté aplicado.",
+          "No se pudo crear la cuenta. Verifica que ejecutaste el bloque final (ALTER + tablas complementarias) de database/01_schema.sql en DBeaver.",
       },
       { status: 500 }
     );

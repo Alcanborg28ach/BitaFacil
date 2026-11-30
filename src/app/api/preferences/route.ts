@@ -11,14 +11,14 @@ import {
   type UserPreferences,
 } from "@/core/theme/types";
 
-interface PreferencesRow {
-  theme_mode: ThemeMode;
-  accent_color: string;
-  surface_tint: string;
-  icon_color_mode: IconColorMode;
-  menu_layout: MenuLayout;
-  card_radius: CardRadius;
-  module_customization: ModuleCustomizationMap;
+interface ProfePreferenciasRow {
+  tema: ThemeMode;
+  color_acento: string;
+  tinte_fondo: string;
+  modo_color_iconos: IconColorMode;
+  vista_menu: MenuLayout;
+  borde_tarjetas: CardRadius;
+  personalizacion_modulos: ModuleCustomizationMap;
 }
 
 export async function GET() {
@@ -27,7 +27,8 @@ export async function GET() {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  if (session.mode === "demo" || !isDatabaseConfigured()) {
+  const profeId = Number(session.id);
+  if (session.mode === "demo" || !isDatabaseConfigured() || Number.isNaN(profeId)) {
     return NextResponse.json({
       source: "local",
       preferences: DEFAULT_PREFERENCES,
@@ -35,13 +36,13 @@ export async function GET() {
   }
 
   try {
-    const result = await query<PreferencesRow>(
-      `SELECT theme_mode, accent_color, surface_tint, icon_color_mode,
-              menu_layout, card_radius, module_customization
-       FROM public.user_preferences
-       WHERE user_id = $1
+    const result = await query<ProfePreferenciasRow>(
+      `SELECT tema, color_acento, tinte_fondo, modo_color_iconos,
+              vista_menu, borde_tarjetas, personalizacion_modulos
+       FROM profe_preferencias
+       WHERE id_profe = $1
        LIMIT 1`,
-      [session.id]
+      [profeId]
     );
 
     const row = result.rows[0];
@@ -53,13 +54,13 @@ export async function GET() {
     }
 
     const preferences: UserPreferences = {
-      themeMode: row.theme_mode,
-      accentColor: row.accent_color,
-      surfaceTint: row.surface_tint,
-      iconColorMode: row.icon_color_mode,
-      menuLayout: row.menu_layout,
-      cardRadius: row.card_radius,
-      moduleCustomization: row.module_customization ?? {},
+      themeMode: row.tema,
+      accentColor: row.color_acento,
+      surfaceTint: row.tinte_fondo,
+      iconColorMode: row.modo_color_iconos,
+      menuLayout: row.vista_menu,
+      cardRadius: row.borde_tarjetas,
+      moduleCustomization: row.personalizacion_modulos ?? {},
     };
 
     return NextResponse.json({ source: "postgres", preferences });
@@ -90,7 +91,8 @@ export async function PUT(request: Request) {
       body.moduleCustomization ?? DEFAULT_PREFERENCES.moduleCustomization,
   };
 
-  if (session.mode === "demo" || !isDatabaseConfigured()) {
+  const profeId = Number(session.id);
+  if (session.mode === "demo" || !isDatabaseConfigured() || Number.isNaN(profeId)) {
     return NextResponse.json({
       saved: true,
       storage: "local",
@@ -100,21 +102,23 @@ export async function PUT(request: Request) {
 
   try {
     await query(
-      `INSERT INTO public.user_preferences (
-         user_id, theme_mode, accent_color, surface_tint,
-         icon_color_mode, menu_layout, card_radius, module_customization
+      `INSERT INTO profe_preferencias (
+         id_profe, tema, color_acento, tinte_fondo,
+         modo_color_iconos, vista_menu, borde_tarjetas,
+         personalizacion_modulos, fecha_actualizacion
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
-       ON CONFLICT (user_id) DO UPDATE SET
-         theme_mode = EXCLUDED.theme_mode,
-         accent_color = EXCLUDED.accent_color,
-         surface_tint = EXCLUDED.surface_tint,
-         icon_color_mode = EXCLUDED.icon_color_mode,
-         menu_layout = EXCLUDED.menu_layout,
-         card_radius = EXCLUDED.card_radius,
-         module_customization = EXCLUDED.module_customization`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, NOW())
+       ON CONFLICT (id_profe) DO UPDATE SET
+         tema = EXCLUDED.tema,
+         color_acento = EXCLUDED.color_acento,
+         tinte_fondo = EXCLUDED.tinte_fondo,
+         modo_color_iconos = EXCLUDED.modo_color_iconos,
+         vista_menu = EXCLUDED.vista_menu,
+         borde_tarjetas = EXCLUDED.borde_tarjetas,
+         personalizacion_modulos = EXCLUDED.personalizacion_modulos,
+         fecha_actualizacion = NOW()`,
       [
-        session.id,
+        profeId,
         merged.themeMode,
         merged.accentColor,
         merged.surfaceTint,

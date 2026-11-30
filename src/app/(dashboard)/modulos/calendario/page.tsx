@@ -43,9 +43,9 @@ export default function CalendarioModulePage() {
               Asuetos, días libres y Consejo Técnico
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Marca cualquier fecha en <code>calendar_day_configs</code> como
-              día de asueto (<code>holiday</code>), día libre (
-              <code>day_off</code>), CTE (<code>cte</code>) o jornada de examen.
+              Marca cualquier fecha en <code>calendario_dias</code> como
+              día de asueto (<code>Asueto</code>), día libre (
+              <code>DiaLibre</code>), CTE (<code>CTE</code>) o jornada de examen.
             </p>
           </div>
 
@@ -55,9 +55,9 @@ export default function CalendarioModulePage() {
               Más o menos actividades por día
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Configura un límite base diario (<code>calendar_settings</code>) y
+              Configura un límite base diario (<code>calendario_configuracion</code>) y
               sobrescribe días específicos con{" "}
-              <code>max_activities_override</code> (por ejemplo, 0 en asuetos o
+              <code>limite_actividades</code> (por ejemplo, 0 en asuetos o
               5 en semanas de repaso).
             </p>
           </div>
@@ -67,8 +67,8 @@ export default function CalendarioModulePage() {
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>
             El esquema SQL ya incluye las tablas{" "}
-            <code>calendar_settings</code> y{" "}
-            <code>calendar_day_configs</code> listas para esta fase.
+            <code>calendario_configuracion</code> y{" "}
+            <code>calendario_dias</code> listas para esta fase.
           </span>
         </div>
       </div>

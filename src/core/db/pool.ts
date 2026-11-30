@@ -1,18 +1,32 @@
-import { Pool, type QueryResult, type QueryResultRow } from "pg";
+import { Pool, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
 
 declare global {
   // eslint-disable-next-line no-var
   var __bitafacilPgPool: Pool | undefined;
 }
 
-export function isDatabaseConfigured(): boolean {
+function getConnectionString(): string | null {
   const url = process.env.DATABASE_URL?.trim();
-  return Boolean(url && !url.includes("TU_CONTRASENA"));
+  if (!url || url.includes("TU_CONTRASENA")) return null;
+  return url;
 }
 
-function shouldUseSsl(connectionString: string): boolean {
+function hasDiscreteConfig(): boolean {
+  return Boolean(
+    process.env.DB_HOST?.trim() &&
+      process.env.DB_NAME?.trim() &&
+      process.env.DB_USER?.trim()
+  );
+}
+
+export function isDatabaseConfigured(): boolean {
+  return Boolean(getConnectionString() || hasDiscreteConfig());
+}
+
+function shouldUseSsl(connectionString?: string | null): boolean {
   if (process.env.DATABASE_SSL === "true") return true;
   if (process.env.DATABASE_SSL === "false") return false;
+  if (!connectionString) return false;
   // Activa SSL automáticamente para Supabase o hosts remotos
   return (
     connectionString.includes("supabase.co") ||
@@ -21,16 +35,11 @@ function shouldUseSsl(connectionString: string): boolean {
   );
 }
 
-export function getPool(): Pool {
-  const connectionString = process.env.DATABASE_URL?.trim();
-  if (!connectionString) {
-    throw new Error(
-      "DATABASE_URL no está configurada. Crea .env.local usando .env.example."
-    );
-  }
+function buildPoolConfig(): PoolConfig {
+  const connectionString = getConnectionString();
 
-  if (!globalThis.__bitafacilPgPool) {
-    globalThis.__bitafacilPgPool = new Pool({
+  if (connectionString) {
+    return {
       connectionString,
       ssl: shouldUseSsl(connectionString)
         ? { rejectUnauthorized: false }
@@ -38,7 +47,31 @@ export function getPool(): Pool {
       max: 10,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
-    });
+    };
+  }
+
+  if (hasDiscreteConfig()) {
+    return {
+      host: process.env.DB_HOST!.trim(),
+      port: Number(process.env.DB_PORT || "5432"),
+      database: process.env.DB_NAME!.trim(),
+      user: process.env.DB_USER!.trim(),
+      password: process.env.DB_PASSWORD ?? "",
+      ssl: shouldUseSsl(null) ? { rejectUnauthorized: false } : undefined,
+      max: 10,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+    };
+  }
+
+  throw new Error(
+    "La base de datos no está configurada. Revisa tus variables en .env.local."
+  );
+}
+
+export function getPool(): Pool {
+  if (!globalThis.__bitafacilPgPool) {
+    globalThis.__bitafacilPgPool = new Pool(buildPoolConfig());
   }
 
   return globalThis.__bitafacilPgPool;
@@ -68,7 +101,7 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealth> {
       databaseName: null,
       schemaReady: false,
       message:
-        "DATABASE_URL no configurada aún. Puedes usar Modo Demo o configurar .env.local.",
+        "Base de datos no configurada aún. Completa .env.local o usa Modo Demo.",
     };
   }
 
@@ -76,16 +109,25 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealth> {
     const dbRes = await query<{ current_database: string }>(
       "SELECT current_database()"
     );
-    const tablesRes = await query<{ exists: boolean }>(
-      `SELECT EXISTS (
-        SELECT 1
-        FROM information_schema.tables
-        WHERE table_schema = 'public' AND table_name = 'users'
-      ) AS exists`
+    const tablesRes = await query<{
+      has_profes: boolean;
+      has_preferencias: boolean;
+    }>(
+      `SELECT
+        EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = 'profes'
+        ) AS has_profes,
+        EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = 'profe_preferencias'
+        ) AS has_preferencias`
     );
 
     const databaseName = dbRes.rows[0]?.current_database ?? null;
-    const schemaReady = Boolean(tablesRes.rows[0]?.exists);
+    const hasProfes = Boolean(tablesRes.rows[0]?.has_profes);
+    const hasPreferencias = Boolean(tablesRes.rows[0]?.has_preferencias);
+    const schemaReady = hasProfes && hasPreferencias;
 
     return {
       connected: true,
@@ -94,6 +136,8 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealth> {
       schemaReady,
       message: schemaReady
         ? `Conectado a PostgreSQL (${databaseName})`
+        : hasProfes
+        ? `Conectado a ${databaseName}, pero falta ejecutar el bloque final (ALTER + tablas complementarias) de database/01_schema.sql en DBeaver.`
         : `Conectado a ${databaseName}, pero falta ejecutar database/01_schema.sql en DBeaver.`,
     };
   } catch (error) {

@@ -3,13 +3,15 @@ import { isDatabaseConfigured, query } from "@/core/db/pool";
 import { verifyPassword } from "@/core/auth/password";
 import { setSessionCookie } from "@/core/auth/session";
 
-interface UserRow {
-  id: string;
-  email: string;
-  password_hash: string;
-  full_name: string;
-  role: "teacher" | "admin";
-  is_active: boolean;
+interface ProfeRow {
+  id_profe: number;
+  nombre: string;
+  apellido: string;
+  usuario: string;
+  correo: string | null;
+  password: string;
+  rol: string;
+  activo: boolean;
 }
 
 export async function POST(request: Request) {
@@ -18,72 +20,76 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "La base de datos PostgreSQL aún no está configurada en .env.local. Puedes configurar tu conexión o entrar en Modo Demo.",
+            "La base de datos PostgreSQL aún no está configurada en .env.local. Configura tu conexión o entra en Modo Demo.",
         },
         { status: 503 }
       );
     }
 
     const body = (await request.json()) as {
+      identifier?: string;
       email?: string;
       password?: string;
     };
 
-    const email = body.email?.trim().toLowerCase() ?? "";
+    const identifier = (body.identifier ?? body.email ?? "").trim().toLowerCase();
     const password = body.password ?? "";
 
-    if (!email || !password) {
+    if (!identifier || !password) {
       return NextResponse.json(
-        { error: "Ingresa tu correo electrónico y contraseña." },
+        { error: "Ingresa tu usuario (o correo) y contraseña." },
         { status: 400 }
       );
     }
 
-    const result = await query<UserRow>(
-      `SELECT id, email, password_hash, full_name, role, is_active
-       FROM public.users
-       WHERE email = $1
+    const result = await query<ProfeRow>(
+      `SELECT id_profe, nombre, apellido, usuario, correo, password, rol, activo
+       FROM profes
+       WHERE LOWER(usuario) = $1 OR LOWER(correo) = $1
        LIMIT 1`,
-      [email]
+      [identifier]
     );
 
-    const user = result.rows[0];
-    if (!user) {
+    const profe = result.rows[0];
+    if (!profe) {
       return NextResponse.json(
-        { error: "Correo o contraseña incorrectos." },
+        { error: "Usuario o contraseña incorrectos." },
         { status: 401 }
       );
     }
 
-    if (!user.is_active) {
+    if (!profe.activo) {
       return NextResponse.json(
-        { error: "Esta cuenta está desactivada." },
+        { error: "Esta cuenta docente está desactivada." },
         { status: 403 }
       );
     }
 
-    const valid = await verifyPassword(password, user.password_hash);
+    const valid = await verifyPassword(password, profe.password);
     if (!valid) {
       return NextResponse.json(
-        { error: "Correo o contraseña incorrectos." },
+        { error: "Usuario o contraseña incorrectos." },
         { status: 401 }
       );
     }
 
+    const fullName = `${profe.nombre} ${profe.apellido}`.trim();
+    const role = profe.rol === "Admin" ? "admin" : "teacher";
+
     await setSessionCookie({
-      id: user.id,
-      email: user.email,
-      fullName: user.full_name,
-      role: user.role,
+      id: String(profe.id_profe),
+      email: profe.correo ?? profe.usuario,
+      fullName,
+      role,
       mode: "postgres",
     });
 
     return NextResponse.json({
       user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        role: user.role,
+        id: String(profe.id_profe),
+        email: profe.correo ?? profe.usuario,
+        fullName,
+        role,
         mode: "postgres",
       },
     });
@@ -92,7 +98,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Error al conectar con PostgreSQL. Verifica que ejecutaste database/01_schema.sql en DBeaver.",
+          "Error al conectar con PostgreSQL. Verifica que ejecutaste el bloque final (ALTER) de database/01_schema.sql en DBeaver.",
       },
       { status: 500 }
     );

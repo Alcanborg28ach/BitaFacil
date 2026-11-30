@@ -49,20 +49,21 @@ export default function CalificacionesModulePage() {
               1. Escuelas, Grupos y Alumnos
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Soporte para 1 escuela por defecto o varias escuelas (
-              <code>schools</code>), grupos/salones (<code>groups</code>) y
-              listas de alumnos (<code>students</code>).
+              Soporte para varias escuelas y ciclos (<code>escuelas</code>,{" "}
+              <code>ciclos_escolares</code>), grupos por turno (
+              <code>grupos</code>) y listas históricas de alumnos (
+              <code>alumnos</code> + <code>inscripciones</code>).
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-1.5">
             <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
               <BookOpen className="h-4 w-4 bf-accent-text" />
-              2. Materias con escala propia
+              2. Materias regulares y especiales
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Cada grupo tiene sus materias (<code>subjects</code>) con color,
-              icono, calificación máxima y mínima aprobatoria.
+              Asignación flexible de materias y profesores por grupo (
+              <code>materias</code> + <code>grupo_materias</code>).
             </p>
           </div>
 
@@ -72,8 +73,8 @@ export default function CalificacionesModulePage() {
               3. Trimestres configurables
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              El maestro establece las fechas de inicio y fin de cada trimestre (
-              <code>academic_periods</code>) y su peso porcentual.
+              El maestro establece los periodos por ciclo escolar con orden y
+              fechas de inicio y fin (<code>periodos</code>).
             </p>
           </div>
 
@@ -83,10 +84,9 @@ export default function CalificacionesModulePage() {
               4. Actividades dinámicas y promedios
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Alta libre de la cantidad de actividades (<code>activities</code>)
-              por materia/trimestre, vinculadas al calendario y promediadas
-              automáticamente (<code>grades</code> +{" "}
-              <code>v_student_period_averages</code>).
+              Alta libre de actividades por materia y trimestre (
+              <code>actividades</code>) con porcentaje, fecha programada y notas
+              con estatus en <code>calificaciones_actividades</code>.
             </p>
           </div>
         </div>

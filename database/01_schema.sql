@@ -127,11 +127,12 @@ CREATE TABLE calificaciones_actividades (
 -- BLOQUE DE MODIFICACIONES (ALTER) Y TABLAS COMPLEMENTARIAS
 -- Ejecuta SOLO desde esta línea hacia abajo en DBeaver si ya creaste
 -- las 11 tablas anteriores. Es seguro volver a ejecutarlo (idempotente).
+-- Incluye aislamiento privado por profesor (cada maestro ve solo sus datos).
 -- ============================================================================
 
--- A. Mejoras a tablas existentes
+-- A. Mejoras a tablas existentes y aislamiento privado por profesor
 
--- 1) escuelas: registrar qué profesor la dio de alta (útil para Supabase multi-usuario)
+-- 1) escuelas: cada maestro administra sus propias escuelas sin chocar por clave_trabajo
 ALTER TABLE escuelas
     ADD COLUMN IF NOT EXISTS id_profe_creador INT NULL;
 
@@ -142,11 +143,34 @@ BEGIN
     ) THEN
         ALTER TABLE escuelas
             ADD CONSTRAINT fk_escuela_profe_creador
-            FOREIGN KEY (id_profe_creador) REFERENCES profes(id_profe) ON DELETE SET NULL;
+            FOREIGN KEY (id_profe_creador) REFERENCES profes(id_profe) ON DELETE CASCADE;
     END IF;
 END $$;
 
--- 2) profes: ampliar password para hashes seguros (scrypt/argon2), usuario único y campos de cuenta
+ALTER TABLE escuelas DROP CONSTRAINT IF EXISTS escuelas_clave_trabajo_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_escuela_profe_clave
+    ON escuelas (id_profe_creador, clave_trabajo);
+
+-- 2) ciclos_escolares: cada maestro define sus propios ciclos y trimestres sin chocar
+ALTER TABLE ciclos_escolares
+    ADD COLUMN IF NOT EXISTS id_profe INT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_ciclo_profe'
+    ) THEN
+        ALTER TABLE ciclos_escolares
+            ADD CONSTRAINT fk_ciclo_profe
+            FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+ALTER TABLE ciclos_escolares DROP CONSTRAINT IF EXISTS ciclos_escolares_nombre_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ciclo_profe_nombre
+    ON ciclos_escolares (id_profe, nombre);
+
+-- 3) profes: ampliar password para hashes seguros (scrypt/argon2), usuario único y campos de cuenta
 ALTER TABLE profes
     ALTER COLUMN password TYPE TEXT;
 
@@ -173,7 +197,26 @@ BEGIN
     END IF;
 END $$;
 
--- 3) grupos: agregar turno (Matutino / Vespertino / Completo / Nocturno)
+-- 4) materias: cada maestro tiene su propio catálogo de materias
+ALTER TABLE materias
+    ADD COLUMN IF NOT EXISTS id_profe INT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_materia_profe'
+    ) THEN
+        ALTER TABLE materias
+            ADD CONSTRAINT fk_materia_profe
+            FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+ALTER TABLE materias DROP CONSTRAINT IF EXISTS uq_materia_tipo;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_materia_profe_tipo
+    ON materias (id_profe, nombre, tipo);
+
+-- 5) grupos: agregar turno (Matutino / Vespertino / Completo / Nocturno)
 ALTER TABLE grupos
     ADD COLUMN IF NOT EXISTS turno VARCHAR(20) NOT NULL DEFAULT 'Matutino';
 
@@ -192,16 +235,28 @@ ALTER TABLE grupos DROP CONSTRAINT IF EXISTS uq_grupo_ciclo;
 ALTER TABLE grupos
     ADD CONSTRAINT uq_grupo_ciclo UNIQUE (id_escuela, id_ciclo, grado, seccion, turno);
 
--- 4) alumnos: permitir capturar contacto_uno después del alta rápida
+-- 6) alumnos: vínculo al maestro dueño y contactos opcionales para alta rápida
 ALTER TABLE alumnos
+    ADD COLUMN IF NOT EXISTS id_profe INT NULL,
     ALTER COLUMN contacto_uno DROP NOT NULL,
     ALTER COLUMN nombre_contacto_uno DROP NOT NULL;
 
--- 5) inscripciones: número de lista por grupo
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_alumno_profe'
+    ) THEN
+        ALTER TABLE alumnos
+            ADD CONSTRAINT fk_alumno_profe
+            FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+-- 7) inscripciones: número de lista por grupo
 ALTER TABLE inscripciones
     ADD COLUMN IF NOT EXISTS numero_lista SMALLINT NULL;
 
--- 6) periodos (trimestres): orden, fechas de inicio/fin y bandera de periodo activo
+-- 8) periodos (trimestres): orden, fechas de inicio/fin y bandera de periodo activo
 ALTER TABLE periodos
     ADD COLUMN IF NOT EXISTS orden SMALLINT NOT NULL DEFAULT 1,
     ADD COLUMN IF NOT EXISTS fecha_inicio DATE NULL,
@@ -219,7 +274,7 @@ BEGIN
     END IF;
 END $$;
 
--- 7) actividades: descripción, fecha programada para calendario y escala máxima
+-- 9) actividades: descripción, fecha programada para calendario y escala máxima
 ALTER TABLE actividades
     ADD COLUMN IF NOT EXISTS descripcion TEXT NULL,
     ADD COLUMN IF NOT EXISTS fecha_programada DATE NULL,
@@ -235,7 +290,7 @@ BEGIN
     END IF;
 END $$;
 
--- 8) calificaciones_actividades: estatus (para diferenciar pendiente/justificada de un 0)
+-- 10) calificaciones_actividades: estatus (para diferenciar pendiente/justificada de un 0)
 ALTER TABLE calificaciones_actividades
     ALTER COLUMN calificacion DROP NOT NULL;
 
@@ -317,6 +372,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_calendario_dia_global
 -- ============================================================================
 -- C. Índices de rendimiento en llaves foráneas frecuentes
 -- ============================================================================
+CREATE INDEX IF NOT EXISTS idx_escuelas_profe ON escuelas (id_profe_creador);
+CREATE INDEX IF NOT EXISTS idx_ciclos_profe ON ciclos_escolares (id_profe);
+CREATE INDEX IF NOT EXISTS idx_materias_profe ON materias (id_profe);
+CREATE INDEX IF NOT EXISTS idx_alumnos_profe ON alumnos (id_profe);
 CREATE INDEX IF NOT EXISTS idx_grupos_profe_titular ON grupos (id_profe_titular);
 CREATE INDEX IF NOT EXISTS idx_grupos_escuela_ciclo ON grupos (id_escuela, id_ciclo);
 CREATE INDEX IF NOT EXISTS idx_inscripciones_grupo ON inscripciones (id_grupo);

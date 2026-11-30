@@ -28,8 +28,11 @@ export default function LoginPage() {
   const { refreshFromServer } = useThemePreferences();
 
   const [tab, setTab] = useState<"login" | "register">("login");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [apellido, setApellido] = useState("");
+  const [usuario, setUsuario] = useState("");
+  const [correo, setCorreo] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,8 +72,8 @@ export default function LoginPage() {
         tab === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
         tab === "login"
-          ? { email, password }
-          : { fullName, email, password };
+          ? { identifier, password }
+          : { nombre, apellido, usuario, correo: correo || undefined, password };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -98,12 +101,11 @@ export default function LoginPage() {
     setError(null);
     setDemoLoading(true);
     try {
+      const demoName = `${nombre} ${apellido}`.trim() || "Prof. Invitado";
       const res = await fetch("/api/auth/demo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: fullName.trim() || "Prof. Invitado",
-        }),
+        body: JSON.stringify({ fullName: demoName }),
       });
       if (!res.ok) {
         setError("No se pudo iniciar el Modo Demo.");
@@ -207,8 +209,8 @@ export default function LoginPage() {
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {tab === "login"
-                ? "Inicia sesión para acceder a tus módulos de BitaFácil."
-                : "Regístrate en tu base de datos PostgreSQL local (BitaFacil)."}
+                ? "Inicia sesión con tu usuario o correo registrado en BitaFácil."
+                : "Regístrate en la tabla profes de tu PostgreSQL (BitaFacil)."}
             </p>
           </div>
 
@@ -245,44 +247,104 @@ export default function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {tab === "register" && (
+            {tab === "register" ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="nombre"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Nombre
+                    </label>
+                    <input
+                      id="nombre"
+                      type="text"
+                      required
+                      value={nombre}
+                      onChange={(e) => setNombre(e.target.value)}
+                      placeholder="Ej. Alejandro"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="apellido"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Apellido
+                    </label>
+                    <input
+                      id="apellido"
+                      type="text"
+                      required
+                      value={apellido}
+                      onChange={(e) => setApellido(e.target.value)}
+                      placeholder="Ej. Candia"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="usuario"
+                    className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Usuario
+                  </label>
+                  <input
+                    id="usuario"
+                    type="text"
+                    required
+                    minLength={3}
+                    autoComplete="username"
+                    value={usuario}
+                    onChange={(e) => setUsuario(e.target.value)}
+                    placeholder="Ej. profe.alejandro"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="correo"
+                    className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Correo electrónico{" "}
+                    <span className="text-xs text-slate-400">(opcional)</span>
+                  </label>
+                  <input
+                    id="correo"
+                    type="email"
+                    autoComplete="email"
+                    value={correo}
+                    onChange={(e) => setCorreo(e.target.value)}
+                    placeholder="maestro@escuela.edu"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
+                  />
+                </div>
+              </>
+            ) : (
               <div className="space-y-1.5">
                 <label
-                  htmlFor="fullName"
+                  htmlFor="identifier"
                   className="block text-sm font-medium text-slate-700 dark:text-slate-300"
                 >
-                  Nombre completo
+                  Usuario o correo
                 </label>
                 <input
-                  id="fullName"
+                  id="identifier"
                   type="text"
                   required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Ej. Prof. Alejandro Candia"
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="profe.alejandro o maestro@escuela.edu"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
                 />
               </div>
             )}
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-              >
-                Correo electrónico
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="maestro@escuela.edu"
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
-              />
-            </div>
 
             <div className="space-y-1.5">
               <label

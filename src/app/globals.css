@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bf-accent: #4f46e5;
+  --bf-accent-soft: rgba(79, 70, 229, 0.12);
+  --bf-bg: #f8fafc;
+  --bf-radius: 16px;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--bf-bg);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+@layer utilities {
+  .bf-card {
+    border-radius: var(--bf-radius);
+  }
+
+  .bf-accent-bg {
+    background-color: var(--bf-accent);
+  }
+
+  .bf-accent-text {
+    color: var(--bf-accent);
+  }
+
+  .bf-accent-soft-bg {
+    background-color: var(--bf-accent-soft);
+  }
+}

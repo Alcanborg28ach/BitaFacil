@@ -31,8 +31,8 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     defaultIcon: "GraduationCap",
     defaultColor: "#4F46E5",
     defaultOrder: 1,
-    status: "next",
-    badgeLabel: "Módulo Principal · Fase 2",
+    status: "active",
+    badgeLabel: "Activo",
     canHide: true,
   },
   {
@@ -45,8 +45,8 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     defaultIcon: "CalendarDays",
     defaultColor: "#0EA5E9",
     defaultOrder: 2,
-    status: "next",
-    badgeLabel: "Fase 3",
+    status: "active",
+    badgeLabel: "Activo",
     canHide: true,
   },
   {
@@ -55,12 +55,12 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     name: "Escuelas y Grupos",
     shortDescription:
       "Administra una o varias escuelas, salones, listas de alumnos y materias asignadas.",
-    href: "/modulos/calificaciones#grupos",
+    href: "/modulos/calificaciones?tab=grupos",
     defaultIcon: "School",
     defaultColor: "#10B981",
     defaultOrder: 3,
-    status: "planned",
-    badgeLabel: "Integrado en Fase 2",
+    status: "active",
+    badgeLabel: "Activo",
     canHide: true,
   },
   {

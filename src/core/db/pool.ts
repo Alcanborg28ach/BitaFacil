@@ -14,8 +14,8 @@ function getConnectionString(): string | null {
 function hasDiscreteConfig(): boolean {
   return Boolean(
     process.env.DB_HOST?.trim() &&
-      process.env.DB_NAME?.trim() &&
-      process.env.DB_USER?.trim()
+    process.env.DB_NAME?.trim() &&
+    process.env.DB_USER?.trim()
   );
 }
 
@@ -137,8 +137,8 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealth> {
       message: schemaReady
         ? `Conectado a PostgreSQL (${databaseName})`
         : hasProfes
-        ? `Conectado a ${databaseName}, pero falta ejecutar el bloque final (ALTER + tablas complementarias) de database/01_schema.sql en DBeaver.`
-        : `Conectado a ${databaseName}, pero falta ejecutar database/01_schema.sql en DBeaver.`,
+          ? `Conectado a ${databaseName}, pero falta ejecutar el bloque final (ALTER + tablas complementarias) de database/01_schema.sql en DBeaver.`
+          : `Conectado a ${databaseName}, pero falta ejecutar database/01_schema.sql en DBeaver.`,
     };
   } catch (error) {
     const rawMsg =

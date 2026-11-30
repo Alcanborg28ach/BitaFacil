@@ -6,6 +6,7 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 días
 
 export interface SessionUser {
   id: string;
+  username?: string;
   email: string;
   fullName: string;
   role: "teacher" | "admin";

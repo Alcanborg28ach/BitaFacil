@@ -3,13 +3,16 @@ import { getPool, isDatabaseConfigured } from "@/core/db/pool";
 import { hashPassword } from "@/core/auth/password";
 import { setSessionCookie } from "@/core/auth/session";
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_REGEX = /^[a-z0-9._-]{3,40}$/;
+
 export async function POST(request: Request) {
   try {
     if (!isDatabaseConfigured()) {
       return NextResponse.json(
         {
           error:
-            "Configura DATABASE_URL en .env.local y ejecuta database/01_schema.sql en DBeaver antes de registrar cuentas reales.",
+            "Configura tus datos de PostgreSQL en .env.local y ejecuta database/01_schema.sql en DBeaver antes de registrar cuentas.",
         },
         { status: 503 }
       );
@@ -21,13 +24,15 @@ export async function POST(request: Request) {
       usuario?: string;
       correo?: string;
       password?: string;
+      confirmPassword?: string;
     };
 
     const nombre = body.nombre?.trim() ?? "";
     const apellido = body.apellido?.trim() ?? "";
     const usuario = body.usuario?.trim().toLowerCase() ?? "";
-    const correo = body.correo?.trim().toLowerCase() || null;
+    const correo = body.correo?.trim().toLowerCase() ?? "";
     const password = body.password ?? "";
+    const confirmPassword = body.confirmPassword;
 
     if (nombre.length < 2 || apellido.length < 2) {
       return NextResponse.json(
@@ -36,16 +41,19 @@ export async function POST(request: Request) {
       );
     }
 
-    if (usuario.length < 3) {
+    if (!USERNAME_REGEX.test(usuario)) {
       return NextResponse.json(
-        { error: "El nombre de usuario debe tener al menos 3 caracteres." },
+        {
+          error:
+            "El usuario debe tener entre 3 y 40 caracteres (solo letras, números, punto, guion o guion bajo, sin espacios).",
+        },
         { status: 400 }
       );
     }
 
-    if (correo && (!correo.includes("@") || !correo.includes("."))) {
+    if (!EMAIL_REGEX.test(correo)) {
       return NextResponse.json(
-        { error: "El correo electrónico no tiene un formato válido." },
+        { error: "Ingresa un correo electrónico válido." },
         { status: 400 }
       );
     }
@@ -57,6 +65,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return NextResponse.json(
+        { error: "Las contraseñas no coinciden." },
+        { status: 400 }
+      );
+    }
+
     const passwordHash = await hashPassword(password);
     const pool = getPool();
     const client = await pool.connect();
@@ -64,17 +79,27 @@ export async function POST(request: Request) {
     try {
       await client.query("BEGIN");
 
-      const existingUser = await client.query<{ id_profe: number }>(
-        `SELECT id_profe FROM profes
-         WHERE LOWER(usuario) = $1 OR ($2::text IS NOT NULL AND LOWER(correo) = $2)
+      const existingUser = await client.query<{
+        usuario: string;
+        correo: string | null;
+      }>(
+        `SELECT usuario, correo FROM profes
+         WHERE LOWER(usuario) = $1 OR LOWER(correo) = $2
          LIMIT 1`,
         [usuario, correo]
       );
 
       if (existingUser.rows.length > 0) {
         await client.query("ROLLBACK");
+        const conflict = existingUser.rows[0];
+        if (conflict.correo?.toLowerCase() === correo) {
+          return NextResponse.json(
+            { error: "Ya existe una cuenta registrada con ese correo electrónico." },
+            { status: 409 }
+          );
+        }
         return NextResponse.json(
-          { error: "Ya existe un profesor registrado con ese usuario o correo." },
+          { error: "Ese nombre de usuario ya está en uso. Elige otro." },
           { status: 409 }
         );
       }
@@ -84,7 +109,7 @@ export async function POST(request: Request) {
         nombre: string;
         apellido: string;
         usuario: string;
-        correo: string | null;
+        correo: string;
         rol: string;
       }>(
         `INSERT INTO profes (nombre, apellido, usuario, correo, password, rol, activo)
@@ -95,7 +120,6 @@ export async function POST(request: Request) {
 
       const profe = inserted.rows[0];
 
-      // Inicializa preferencias visuales y configuración base del calendario
       await client.query(
         `INSERT INTO profe_preferencias (id_profe) VALUES ($1) ON CONFLICT DO NOTHING`,
         [profe.id_profe]
@@ -111,7 +135,8 @@ export async function POST(request: Request) {
 
       await setSessionCookie({
         id: String(profe.id_profe),
-        email: profe.correo ?? profe.usuario,
+        username: profe.usuario,
+        email: profe.correo,
         fullName,
         role: profe.rol === "Admin" ? "admin" : "teacher",
         mode: "postgres",
@@ -121,7 +146,8 @@ export async function POST(request: Request) {
         {
           user: {
             id: String(profe.id_profe),
-            email: profe.correo ?? profe.usuario,
+            username: profe.usuario,
+            email: profe.correo,
             fullName,
             role: profe.rol === "Admin" ? "admin" : "teacher",
             mode: "postgres",
@@ -140,7 +166,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "No se pudo crear la cuenta. Verifica que ejecutaste el bloque final (ALTER + tablas complementarias) de database/01_schema.sql en DBeaver.",
+          "No se pudo crear la cuenta. Verifica la conexión a PostgreSQL y que el bloque final (ALTER) de database/01_schema.sql esté aplicado.",
       },
       { status: 500 }
     );

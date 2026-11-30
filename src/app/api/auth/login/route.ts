@@ -28,16 +28,26 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as {
       identifier?: string;
+      usuario?: string;
+      correo?: string;
       email?: string;
       password?: string;
     };
 
-    const identifier = (body.identifier ?? body.email ?? "").trim().toLowerCase();
+    const identifier = (
+      body.identifier ??
+      body.usuario ??
+      body.correo ??
+      body.email ??
+      ""
+    )
+      .trim()
+      .toLowerCase();
     const password = body.password ?? "";
 
     if (!identifier || !password) {
       return NextResponse.json(
-        { error: "Ingresa tu usuario (o correo) y contraseña." },
+        { error: "Ingresa tu usuario o correo electrónico y tu contraseña." },
         { status: 400 }
       );
     }
@@ -53,7 +63,7 @@ export async function POST(request: Request) {
     const profe = result.rows[0];
     if (!profe) {
       return NextResponse.json(
-        { error: "Usuario o contraseña incorrectos." },
+        { error: "Usuario/correo o contraseña incorrectos." },
         { status: 401 }
       );
     }
@@ -68,7 +78,7 @@ export async function POST(request: Request) {
     const valid = await verifyPassword(password, profe.password);
     if (!valid) {
       return NextResponse.json(
-        { error: "Usuario o contraseña incorrectos." },
+        { error: "Usuario/correo o contraseña incorrectos." },
         { status: 401 }
       );
     }
@@ -78,6 +88,7 @@ export async function POST(request: Request) {
 
     await setSessionCookie({
       id: String(profe.id_profe),
+      username: profe.usuario,
       email: profe.correo ?? profe.usuario,
       fullName,
       role,
@@ -87,6 +98,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       user: {
         id: String(profe.id_profe),
+        username: profe.usuario,
         email: profe.correo ?? profe.usuario,
         fullName,
         role,

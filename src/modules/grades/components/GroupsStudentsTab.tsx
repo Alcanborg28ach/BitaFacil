@@ -539,7 +539,7 @@ export function GroupsStudentsTab({
                     {alumnos.map((al, idx) => (
                       <tr key={al.id_inscripcion}>
                         <td className="px-3 py-2 font-semibold text-slate-500">
-                          {al.numero_lista ?? idx + 1}
+                          {idx + 1}
                         </td>
                         <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
                           {al.apellido_paterno}{" "}

@@ -21,6 +21,11 @@ import type {
   GrupoMateria,
   Periodo,
 } from "../types";
+import {
+  getPerformanceLevel,
+  getScoreBadgeClass,
+  PERFORMANCE_LEVELS,
+} from "@/core/grading/levels";
 
 interface GradebookTabProps {
   grupos: Grupo[];
@@ -105,7 +110,6 @@ export function GradebookTab({
   const [editingActId, setEditingActId] = useState<number | null>(null);
   const [actNombre, setActNombre] = useState("");
   const [actDescripcion, setActDescripcion] = useState("");
-  const [actPorcentaje, setActPorcentaje] = useState("100");
   const [actFechaProg, setActFechaProg] = useState("");
   const [actFechaEntrega, setActFechaEntrega] = useState("");
   const [actCalifMax, setActCalifMax] = useState("10");
@@ -332,7 +336,6 @@ export function GradebookTab({
     setEditingActId(null);
     setActNombre("");
     setActDescripcion("");
-    setActPorcentaje("100");
     setActFechaProg(new Date().toISOString().slice(0, 10));
     setActFechaEntrega("");
     setActCalifMax("10");
@@ -343,7 +346,6 @@ export function GradebookTab({
     setEditingActId(act.id_actividad);
     setActNombre(act.nombre);
     setActDescripcion(act.descripcion ?? "");
-    setActPorcentaje(String(act.porcentaje));
     setActFechaProg(act.fecha_programada ?? "");
     setActFechaEntrega(act.fecha_entrega ?? "");
     setActCalifMax(String(act.calificacion_maxima));
@@ -362,7 +364,6 @@ export function GradebookTab({
         id_periodo: selectedPeriodoId,
         nombre: actNombre,
         descripcion: actDescripcion,
-        porcentaje: Number(actPorcentaje || 100),
         fecha_programada: actFechaProg || null,
         fecha_entrega: actFechaEntrega || null,
         calificacion_maxima: Number(actCalifMax || 10),
@@ -410,11 +411,17 @@ export function GradebookTab({
     await loadMatrix();
   }
 
-  // Cálculo de promedio ponderado (normalizado a escala 10) por alumno
+  // Porcentaje automático según cantidad de actividades del trimestre
+  const autoPercentPerActivity = useMemo(() => {
+    if (actividades.length === 0) return 0;
+    return Math.round((100 / actividades.length) * 10) / 10;
+  }, [actividades.length]);
+
+  // Cálculo de promedio equitativo (normalizado a escala 10) según actividades evaluadas
   const computeStudentAverage = useCallback(
     (idAlumno: number): number | null => {
-      let weightedSum = 0;
-      let totalWeight = 0;
+      let sum = 0;
+      let count = 0;
 
       for (const act of actividades) {
         const key = `${idAlumno}-${act.id_actividad}`;
@@ -435,13 +442,12 @@ export function GradebookTab({
         if (rawScore === null || Number.isNaN(rawScore)) continue;
 
         const normalizedTo10 = (rawScore / (act.calificacion_maxima || 10)) * 10;
-        const weight = act.porcentaje || 100;
-        weightedSum += normalizedTo10 * weight;
-        totalWeight += weight;
+        sum += normalizedTo10;
+        count += 1;
       }
 
-      if (totalWeight === 0) return null;
-      return Math.round((weightedSum / totalWeight) * 10) / 10;
+      if (count === 0) return null;
+      return Math.round((sum / count) * 10) / 10;
     },
     [actividades, cells]
   );
@@ -648,9 +654,16 @@ export function GradebookTab({
               <p className="text-[11px] font-semibold uppercase text-slate-500">
                 Actividades
               </p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-                {actividades.length}
-              </p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                  {actividades.length}
+                </p>
+                {actividades.length > 0 && (
+                  <span className="text-xs font-semibold bf-accent-text">
+                    {autoPercentPerActivity}% c/u
+                  </span>
+                )}
+              </div>
             </div>
             <div className="bf-card border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
               <p className="text-[11px] font-semibold uppercase text-slate-500">
@@ -738,7 +751,7 @@ export function GradebookTab({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Nombre de la actividad
@@ -749,21 +762,6 @@ export function GradebookTab({
                     value={actNombre}
                     onChange={(e) => setActNombre(e.target.value)}
                     placeholder="Ej. Ejercicios de fracciones, Examen parcial..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                    Peso / Porcentaje (1–100)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    step="0.5"
-                    required
-                    value={actPorcentaje}
-                    onChange={(e) => setActPorcentaje(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                   />
                 </div>
@@ -922,7 +920,7 @@ export function GradebookTab({
                             </div>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                            <span>Peso: {act.porcentaje}</span>
+                            <span>{autoPercentPerActivity}%</span>
                             <span>· Max: {act.calificacion_maxima}</span>
                             {act.fecha_programada && (
                               <span className="inline-flex items-center gap-0.5">
@@ -942,14 +940,8 @@ export function GradebookTab({
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {alumnos.map((al, idx) => {
                       const avg = computeStudentAverage(al.id_alumno);
-                      const avgColor =
-                        avg === null
-                          ? "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                          : avg >= 8
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                          : avg >= 6
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
-                          : "bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300";
+                      const avgLevel = getPerformanceLevel(avg);
+                      const avgColor = getScoreBadgeClass(avg);
 
                       return (
                         <tr
@@ -957,7 +949,7 @@ export function GradebookTab({
                           className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30"
                         >
                           <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-2.5 font-semibold text-slate-400">
-                            {al.numero_lista ?? idx + 1}
+                            {idx + 1}
                           </td>
                           <td className="sticky left-10 z-10 bg-white dark:bg-slate-900 px-3 py-2.5 font-semibold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-800">
                             {al.apellido_paterno} {al.apellido_materno ?? ""},{" "}
@@ -1021,6 +1013,7 @@ export function GradebookTab({
                           <td className="sticky right-0 z-10 bg-white dark:bg-slate-900 px-3 py-2 text-center border-l border-slate-200 dark:border-slate-800">
                             <span
                               className={`inline-block min-w-[44px] rounded-lg px-2 py-1 text-xs font-bold ${avgColor}`}
+                              title={avgLevel ? `${avgLevel.label} (${avgLevel.rangeLabel})` : "Sin promedio"}
                             >
                               {avg !== null ? avg.toFixed(1) : "—"}
                             </span>

@@ -98,7 +98,6 @@ export function CalendarWorkspace() {
   const [quickAsignacionId, setQuickAsignacionId] = useState<number>(0);
   const [quickPeriodoId, setQuickPeriodoId] = useState<number>(0);
   const [quickNombre, setQuickNombre] = useState("");
-  const [quickPorcentaje, setQuickPorcentaje] = useState("100");
   const [quickMax, setQuickMax] = useState("10");
   const [savingQuickAct, setSavingQuickAct] = useState(false);
 
@@ -449,7 +448,6 @@ export function CalendarWorkspace() {
           id_asignacion: quickAsignacionId,
           id_periodo: quickPeriodoId,
           nombre: quickNombre,
-          porcentaje: Number(quickPorcentaje || 100),
           calificacion_maxima: Number(quickMax || 10),
           fecha_programada: selectedDate,
           fecha_entrega: selectedDate,
@@ -578,10 +576,10 @@ export function CalendarWorkspace() {
         )}
       </div>
 
-      {/* Notificación flotante */}
+      {/* Notificación flotante (parte superior derecha) */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg ${
+          className={`fixed top-20 right-5 z-50 flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg ${
             toast.type === "error"
               ? "border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
               : "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
@@ -1246,16 +1244,16 @@ export function CalendarWorkspace() {
                           </option>
                         ))}
                       </select>
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={quickPorcentaje}
-                        onChange={(e) => setQuickPorcentaje(e.target.value)}
-                        title="Peso/Porcentaje"
-                        placeholder="Peso"
+                      <select
+                        value={quickMax}
+                        onChange={(e) => setQuickMax(e.target.value)}
+                        title="Escala máxima"
                         className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs"
-                      />
+                      >
+                        <option value="10">Max 10</option>
+                        <option value="100">Max 100</option>
+                        <option value="5">Max 5</option>
+                      </select>
                     </div>
                     <div className="flex justify-end gap-1.5">
                       <button

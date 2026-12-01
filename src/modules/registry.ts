@@ -91,18 +91,4 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     badgeLabel: "Próximamente",
     canHide: true,
   },
-  {
-    id: "customization",
-    slug: "personalizacion",
-    name: "Personalizar Vista",
-    shortDescription:
-      "Cambia colores globales, colores e iconos de cada módulo, modo oscuro y diseño del menú.",
-    href: "/personalizacion",
-    defaultIcon: "Palette",
-    defaultColor: "#8B5CF6",
-    defaultOrder: 6,
-    status: "active",
-    badgeLabel: "Activo",
-    canHide: false,
-  },
 ];

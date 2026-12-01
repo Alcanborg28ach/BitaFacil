@@ -8,7 +8,6 @@ import {
   Grid2X2,
   LayoutGrid,
   List,
-  Palette,
 } from "lucide-react";
 import { useThemePreferences } from "@/core/theme/ThemeProvider";
 import { DynamicIcon } from "@/components/icons/DynamicIcon";
@@ -74,14 +73,6 @@ export default function MenuPage() {
               );
             })}
           </div>
-
-          <Link
-            href="/personalizacion"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm transition"
-          >
-            <Palette className="h-4 w-4 bf-accent-text" />
-            Personalizar vista
-          </Link>
         </div>
       </section>
 

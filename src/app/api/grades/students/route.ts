@@ -51,7 +51,7 @@ export async function GET(request: Request) {
        JOIN alumnos a ON a.id_alumno = i.id_alumno
        JOIN grupos g ON g.id_grupo = i.id_grupo
        WHERE i.id_grupo = $1 AND g.id_profe_titular = $2
-       ORDER BY i.numero_lista ASC NULLS LAST, a.apellido_paterno ASC, a.nombre ASC`,
+       ORDER BY LOWER(a.apellido_paterno) ASC, LOWER(COALESCE(a.apellido_materno, '')) ASC, LOWER(a.nombre) ASC`,
       [groupId, auth.profeId]
     );
 

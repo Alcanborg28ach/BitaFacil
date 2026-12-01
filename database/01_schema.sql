@@ -384,3 +384,84 @@ CREATE INDEX IF NOT EXISTS idx_actividades_asig_periodo ON actividades (id_asign
 CREATE INDEX IF NOT EXISTS idx_actividades_fecha_prog ON actividades (fecha_programada);
 CREATE INDEX IF NOT EXISTS idx_calif_alumno ON calificaciones_actividades (id_alumno);
 CREATE INDEX IF NOT EXISTS idx_calendario_dias_profe_fecha ON calendario_dias (id_profe, fecha);
+
+
+-- ============================================================================
+-- BLOQUE 2 DE MODIFICACIONES: CIERRE DE TRIMESTRE Y MÓDULO SisAT
+-- Ejecuta SOLO desde esta línea hacia abajo en DBeaver. Es idempotente.
+-- ============================================================================
+
+-- 15. Evaluación integral de cierre de trimestre (Conducta, Participación, Asistencia, Examen, Trabajos)
+CREATE TABLE IF NOT EXISTS evaluaciones_trimestre (
+    id_evaluacion        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_profe             INT NOT NULL,
+    id_grupo             INT NOT NULL,
+    id_periodo           INT NOT NULL,
+    id_alumno            INT NOT NULL,
+    conducta             NUMERIC(5, 2) NULL,
+    participacion        NUMERIC(5, 2) NULL,
+    asistencia           NUMERIC(5, 2) NULL,
+    examen               NUMERIC(5, 2) NULL,
+    trabajos             NUMERIC(5, 2) NULL,
+    promedio_general     NUMERIC(5, 2) NULL,
+    observaciones        TEXT NULL,
+    fecha_actualizacion  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_eval_profe FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE,
+    CONSTRAINT fk_eval_grupo FOREIGN KEY (id_grupo) REFERENCES grupos(id_grupo) ON DELETE CASCADE,
+    CONSTRAINT fk_eval_periodo FOREIGN KEY (id_periodo) REFERENCES periodos(id_periodo) ON DELETE CASCADE,
+    CONSTRAINT fk_eval_alumno FOREIGN KEY (id_alumno) REFERENCES alumnos(id_alumno) ON DELETE CASCADE,
+    CONSTRAINT uq_eval_grupo_periodo_alumno UNIQUE (id_grupo, id_periodo, id_alumno),
+    CONSTRAINT chk_eval_conducta CHECK (conducta IS NULL OR (conducta >= 0 AND conducta <= 10)),
+    CONSTRAINT chk_eval_participacion CHECK (participacion IS NULL OR (participacion >= 0 AND participacion <= 10)),
+    CONSTRAINT chk_eval_asistencia CHECK (asistencia IS NULL OR (asistencia >= 0 AND asistencia <= 10)),
+    CONSTRAINT chk_eval_examen CHECK (examen IS NULL OR (examen >= 0 AND examen <= 10)),
+    CONSTRAINT chk_eval_trabajos CHECK (trabajos IS NULL OR (trabajos >= 0 AND trabajos <= 10)),
+    CONSTRAINT chk_eval_promedio CHECK (promedio_general IS NULL OR (promedio_general >= 0 AND promedio_general <= 10))
+);
+
+-- 16. Resultados de SisAT por alumno y momento (Diagnóstico, 1ra Aplicación, 2da Aplicación)
+CREATE TABLE IF NOT EXISTS sisat_resultados (
+    id_sisat             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_profe             INT NOT NULL,
+    id_grupo             INT NOT NULL,
+    id_ciclo             INT NOT NULL,
+    id_alumno            INT NOT NULL,
+    momento              VARCHAR(20) NOT NULL,
+    lectura              NUMERIC(5, 2) NULL,
+    produccion_textos    NUMERIC(5, 2) NULL,
+    calculo_mental       NUMERIC(5, 2) NULL,
+    observaciones        TEXT NULL,
+    fecha_actualizacion  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_sisat_profe FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE,
+    CONSTRAINT fk_sisat_grupo FOREIGN KEY (id_grupo) REFERENCES grupos(id_grupo) ON DELETE CASCADE,
+    CONSTRAINT fk_sisat_ciclo FOREIGN KEY (id_ciclo) REFERENCES ciclos_escolares(id_ciclo) ON DELETE CASCADE,
+    CONSTRAINT fk_sisat_alumno FOREIGN KEY (id_alumno) REFERENCES alumnos(id_alumno) ON DELETE CASCADE,
+    CONSTRAINT chk_sisat_momento CHECK (momento IN ('Diagnostico', 'Aplicacion1', 'Aplicacion2')),
+    CONSTRAINT chk_sisat_lectura CHECK (lectura IS NULL OR (lectura >= 0 AND lectura <= 10)),
+    CONSTRAINT chk_sisat_prod CHECK (produccion_textos IS NULL OR (produccion_textos >= 0 AND produccion_textos <= 10)),
+    CONSTRAINT chk_sisat_calc CHECK (calculo_mental IS NULL OR (calculo_mental >= 0 AND calculo_mental <= 10)),
+    CONSTRAINT uq_sisat_grupo_ciclo_alumno_momento UNIQUE (id_grupo, id_ciclo, id_alumno, momento)
+);
+
+-- 17. Análisis FODA por grupo, ciclo y momento de SisAT
+CREATE TABLE IF NOT EXISTS sisat_foda (
+    id_foda              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_profe             INT NOT NULL,
+    id_grupo             INT NOT NULL,
+    id_ciclo             INT NOT NULL,
+    momento              VARCHAR(20) NOT NULL,
+    fortalezas           TEXT NOT NULL DEFAULT '',
+    oportunidades        TEXT NOT NULL DEFAULT '',
+    debilidades          TEXT NOT NULL DEFAULT '',
+    amenazas             TEXT NOT NULL DEFAULT '',
+    fecha_actualizacion  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_foda_profe FOREIGN KEY (id_profe) REFERENCES profes(id_profe) ON DELETE CASCADE,
+    CONSTRAINT fk_foda_grupo FOREIGN KEY (id_grupo) REFERENCES grupos(id_grupo) ON DELETE CASCADE,
+    CONSTRAINT fk_foda_ciclo FOREIGN KEY (id_ciclo) REFERENCES ciclos_escolares(id_ciclo) ON DELETE CASCADE,
+    CONSTRAINT chk_foda_momento CHECK (momento IN ('Diagnostico', 'Aplicacion1', 'Aplicacion2')),
+    CONSTRAINT uq_foda_grupo_ciclo_momento UNIQUE (id_grupo, id_ciclo, momento)
+);
+
+CREATE INDEX IF NOT EXISTS idx_eval_trim_grupo_periodo ON evaluaciones_trimestre (id_profe, id_grupo, id_periodo);
+CREATE INDEX IF NOT EXISTS idx_sisat_res_grupo_ciclo ON sisat_resultados (id_profe, id_grupo, id_ciclo, momento);
+CREATE INDEX IF NOT EXISTS idx_sisat_foda_grupo_ciclo ON sisat_foda (id_profe, id_grupo, id_ciclo);

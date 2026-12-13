@@ -1026,11 +1026,19 @@ export function GradebookTab({
               </div>
 
               <div className="border-t border-slate-100 dark:border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                <span>
-                  Haz clic en el botón de estatus junto a cada nota para alternar:{" "}
-                  <strong>Cal</strong> (Calificada) · <strong>N/E</strong> (No entregó = 0) ·{" "}
-                  <strong>Jus</strong> (Justificada, exenta) · <strong>Pen</strong> (Pendiente).
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(["esperado", "desarrollo", "apoyo"] as const).map((k) => {
+                    const lvl = PERFORMANCE_LEVELS[k];
+                    return (
+                      <span
+                        key={k}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${lvl.badgeClass}`}
+                      >
+                        {lvl.rangeLabel}: {lvl.label}
+                      </span>
+                    );
+                  })}
+                </div>
                 <span>Atajo rápido: Ctrl + S para guardar.</span>
               </div>
             </div>

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Award,
   BookOpen,
   CheckCircle2,
   FileSpreadsheet,
@@ -16,17 +17,28 @@ import {
 } from "lucide-react";
 import type { GradesBootstrapData } from "../types";
 import { GradebookTab } from "./GradebookTab";
+import { TrimesterEvalTab } from "./TrimesterEvalTab";
 import { GroupsStudentsTab } from "./GroupsStudentsTab";
 import { SubjectsTab } from "./SubjectsTab";
 import { SchoolsPeriodsTab } from "./SchoolsPeriodsTab";
 
-type ActiveTab = "sabana" | "grupos" | "materias" | "configuracion";
+type ActiveTab =
+  | "sabana"
+  | "cierre"
+  | "grupos"
+  | "materias"
+  | "configuracion";
 
 const TABS: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
   {
     id: "sabana",
     label: "Sábana de Calificaciones",
     icon: <FileSpreadsheet className="h-4 w-4" />,
+  },
+  {
+    id: "cierre",
+    label: "Cierre de Trimestre",
+    icon: <Award className="h-4 w-4" />,
   },
   {
     id: "grupos",
@@ -217,6 +229,14 @@ export function GradesWorkspace() {
               asignaciones={data.asignaciones}
               periodos={data.periodos}
               onGoToTab={(tab) => setActiveTab(tab)}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === "cierre" && (
+            <TrimesterEvalTab
+              grupos={data.grupos}
+              periodos={data.periodos}
               onNotify={notify}
             />
           )}

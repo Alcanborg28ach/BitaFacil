@@ -11,7 +11,7 @@ export interface AppModuleDefinition {
   defaultOrder: number;
   status: ModuleStatus;
   badgeLabel: string;
-  /** Módulos del núcleo como Personalización no pueden ocultarse completamente */
+  /** Módulos del núcleo que no pueden ocultarse completamente */
   canHide: boolean;
 }
 
@@ -26,7 +26,7 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     slug: "calificaciones",
     name: "Calificaciones",
     shortDescription:
-      "Materias, actividades dinámicas definidas por el maestro y promedios por trimestre.",
+      "Materias, actividades dinámicas, cierre de trimestre y promedios con semáforo SEP.",
     href: "/modulos/calificaciones",
     defaultIcon: "GraduationCap",
     defaultColor: "#4F46E5",
@@ -50,13 +50,13 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     canHide: true,
   },
   {
-    id: "groups",
-    slug: "grupos",
-    name: "Escuelas y Grupos",
+    id: "analytics",
+    slug: "graficas",
+    name: "Gráficas y Resultados",
     shortDescription:
-      "Administra una o varias escuelas, salones, listas de alumnos y materias asignadas.",
-    href: "/modulos/calificaciones?tab=grupos",
-    defaultIcon: "School",
+      "Gráficas generales y por campo (materia) con filtros por ciclo, trimestre y mes.",
+    href: "/modulos/graficas",
+    defaultIcon: "BarChart3",
     defaultColor: "#10B981",
     defaultOrder: 3,
     status: "active",
@@ -64,17 +64,31 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     canHide: true,
   },
   {
-    id: "attendance",
-    slug: "asistencia",
-    name: "Pase de Lista",
+    id: "sisat",
+    slug: "sisat",
+    name: "Área de SisAT",
     shortDescription:
-      "Registro rápido de asistencias, retardos y justificantes diarios por grupo.",
-    href: "/modulos/proximamente?modulo=asistencia",
-    defaultIcon: "ClipboardCheck",
-    defaultColor: "#F59E0B",
+      "Lectura, producción de textos y cálculo mental por momentos, FODA y gráficas.",
+    href: "/modulos/sisat",
+    defaultIcon: "Award",
+    defaultColor: "#8B5CF6",
     defaultOrder: 4,
-    status: "planned",
-    badgeLabel: "Próximamente",
+    status: "active",
+    badgeLabel: "Activo",
+    canHide: true,
+  },
+  {
+    id: "groups",
+    slug: "grupos",
+    name: "Escuelas y Grupos",
+    shortDescription:
+      "Administra una o varias escuelas, salones, listas alfabéticas de alumnos y materias.",
+    href: "/modulos/calificaciones?tab=grupos",
+    defaultIcon: "School",
+    defaultColor: "#F59E0B",
+    defaultOrder: 5,
+    status: "active",
+    badgeLabel: "Activo",
     canHide: true,
   },
   {
@@ -86,7 +100,7 @@ export const MODULE_REGISTRY: AppModuleDefinition[] = [
     href: "/modulos/proximamente?modulo=bitacora",
     defaultIcon: "NotebookPen",
     defaultColor: "#EC4899",
-    defaultOrder: 5,
+    defaultOrder: 6,
     status: "planned",
     badgeLabel: "Próximamente",
     canHide: true,
